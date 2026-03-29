@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打鸡游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+            position: relative;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="2" fill="rgba(255,255,255,0.1)"/></svg>') repeat;
+            background-size: 50px 50px;
+            animation: bgMove 20s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        @keyframes bgMove {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-50px); }
+        }
+        
+        .game-container {
+            background: linear-gradient(145deg, #ffffff, #f0f0f0);
+            padding: 40px;
+            border-radius: 25px;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.4);
+            max-width: 700px;
+            width: 100%;
+            position: relative;
+            z-index: 1;
+            animation: containerFloat 3s ease-in-out infinite;
+        }
+        
+        @keyframes containerFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+            font-size: 42px;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.2);
+            animation: titlePulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .game-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            font-size: 22px;
+            font-weight: bold;
+        }
+        
+        .score, .time {
+            padding: 18px 35px;
+            background: linear-gradient(145deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 20px;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .score::before, .time::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+            transform: rotate(45deg);
+            animation: shine 3s infinite;
+        }
+        
+        @keyframes shine {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+        
+        .score:hover, .time:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.7);
+        }
+        
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin: 35px 0;
+            background: linear-gradient(145deg, #e8f5e9, #c8e6c9);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: inset 0 8px 20px rgba(0,0,0,0.15), 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .hole {
+            position: relative;
+            width: 100%;
+            padding-bottom: 100%;
+            background: radial-gradient(circle at 30% 30%, #8d6e63, #5d4037);
+            border-radius: 50%;
+            overflow: visible;
+            cursor: pointer;
+            box-shadow: inset 0 15px 30px rgba(0,0,0,0.6), 0 8px 20px rgba(0,0,0,0.4);
+            border: 5px solid #4e342e;
+            transition: all 0.3s ease;
+        }
+        
+        .hole:hover {
+            transform: scale(1.05);
+            box-shadow: inset 0 15px 30px rgba(0,0,0,0.6), 0 12px 30px rgba(0,0,0,0.5);
+        }
+        
+        .mole {
+            position: absolute;
+            bottom: -100%;
+            left: 0;
+            width: 100%;
+            height: 90%;
+            background: linear-gradient(180deg, #ffe4b5 0%, #f5deb3 50%, #f5f5dc 100%);
+            border-radius: 50% 50% 0 0;
+            transition: bottom 0.2s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            z-index: 10;
+        }
+        
+        .mole::before {
+            content: '';
+            position: absolute;
+            top: 18%;
+            left: 22%;
+            width: 18%;
+            height: 18%;
+            background: radial-gradient(circle, #000, #333);
+            border-radius: 50%;
+            box-shadow: 42% 0 0 #000;
+            animation: blink 3s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 90%, 100% { transform: scaleY(1); }
+            95% { transform: scaleY(0.1); }
+        }
+        
+        .mole::after {
+            content: '';
+            position: absolute;
+            top: 38%;
+            left: 44%;
+            width: 12%;
+            height: 8%;
+            background: linear-gradient(180deg, #ff6347, #ff4500);
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        
+        .mole .comb {
+            position: absolute;
+            top: -20%;
+            left: 38%;
+            width: 24%;
+            height: 30%;
+            background: linear-gradient(180deg, #ff0000, #cc0000);
+            border-radius: 50% 50% 0 0;
+            box-shadow: 0 3px 10px rgba(255,0,0,0.5);
+        }
+        
+        .mole .comb::before {
+            content: '';
+            position: absolute;
+            top: 40%;
+            left: -30%;
+            width: 35%;
+            height: 70%;
+            background: linear-gradient(180deg, #ff0000, #cc0000);
+            border-radius: 50%;
+        }
+        
+        .mole .comb::after {
+            content: '';
+            position: absolute;
+            top: 40%;
+            right: -30%;
+            width: 35%;
+            height: 70%;
+            background: linear-gradient(180deg, #ff0000, #cc0000);
+            border-radius: 50%;
+        }
+        
+        .mole .wattle {
+            position: absolute;
+            bottom: 8%;
+            left: 44%;
+            width: 12%;
+            height: 18%;
+            background: linear-gradient(180deg, #ff0000, #cc0000);
+            border-radius: 0 0 50% 50%;
+            box-shadow: 0 2px 5px rgba(255,0,0,0.3);
+        }
+        
+        .mole .microphone {
+            position: absolute;
+            bottom: -25%;
+            right: -15%;
+            width: 35%;
+            height: 45%;
+            background: linear-gradient(180deg, #e0e0e0, #9e9e9e);
+            border-radius: 50% 50% 8px 8px;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+            transform: rotate(-20deg);
+        }
+        
+        .mole .microphone::before {
+            content: '';
+            position: absolute;
+            top: -35%;
+            left: 15%;
+            width: 70%;
+            height: 60%;
+            background: radial-gradient(circle, #424242, #212121);
+            border-radius: 50%;
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.2);
+        }
+        
+        .mole .music-note {
+            position: absolute;
+            top: -40%;
+            right: -25%;
+            font-size: 32px;
+            color: #FF69B4;
+            display: none;
+            animation: noteFloat 1.5s ease-in-out infinite;
+            text-shadow: 0 0 10px rgba(255,105,180,0.8);
+        }
+        
+        .mole .music-note:nth-child(5) {
+            animation-delay: 0.5s;
+            right: -35%;
+        }
+        
+        @keyframes noteFloat {
+            0%, 100% { transform: translateY(0) rotate(-10deg); opacity: 1; }
+            50% { transform: translateY(-20px) rotate(10deg); opacity: 0.7; }
+        }
+        
+        .mole.active {
+            bottom: 10%;
+        }
+        
+        .mole.jump {
+            animation: jumpHigh 1s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+        }
+        
+        @keyframes jumpHigh {
+            0% { transform: translateY(0) scaleY(1) scaleX(1); }
+            15% { transform: translateY(0) scaleY(0.8) scaleX(1.2); }
+            35% { transform: translateY(-180px) scaleY(1.15) scaleX(0.9); }
+            50% { transform: translateY(-180px) scaleY(1) scaleX(1); }
+            65% { transform: translateY(-180px) scaleY(1.1) scaleX(0.95); }
+            85% { transform: translateY(0) scaleY(0.85) scaleX(1.15); }
+            100% { transform: translateY(0) scaleY(1) scaleX(1); }
+        }
+        
+        .mole.sing .microphone,
+        .mole.sing .music-note {
+            display: block;
+        }
+        
+        .mole.sing {
+            background: linear-gradient(180deg, #ffb6c1 0%, #ff69b4 50%, #ff1493 100%);
+            animation: singDance 0.5s ease-in-out infinite;
+        }
+        
+        @keyframes singDance {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+        
+        .mole.hit {
+            animation: hitExplosion 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+        }
+        
+        @keyframes hitExplosion {
+            0% { transform: scale(1) rotate(0deg); opacity: 1; }
+            25% { transform: scale(1.3) rotate(-15deg); opacity: 0.9; }
+            50% { transform: scale(0.7) rotate(15deg); opacity: 0.6; }
+            75% { transform: scale(0.3) rotate(-10deg); opacity: 0.3; }
+            100% { transform: scale(0) rotate(360deg); opacity: 0; }
+        }
+        
+        .basketball {
+            position: fixed;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle at 30% 30%, #ff8c00, #ff4500);
+            border-radius: 50%;
+            border: 5px solid #8b4513;
+            box-shadow: 
+                inset -5px -5px 15px rgba(0,0,0,0.3),
+                inset 5px 5px 15px rgba(255,255,255,0.3),
+                0 10px 30px rgba(0,0,0,0.5);
+            z-index: 9999;
+            display: none;
+        }
+        
+        .basketball::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: #8b4513;
+            transform: translateY(-50%);
+        }
+        
+        .basketball::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 3px;
+            height: 100%;
+            background: #8b4513;
+            transform: translateX(-50%);
+        }
+        
+        .score-popup {
+            position: absolute;
+            font-size: 36px;
+            font-weight: bold;
+            pointer-events: none;
+            animation: scorePopup 1.2s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 10000;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+        }
+        
+        .score-popup.good {
+            color: #4CAF50;
+            background: linear-gradient(145deg, #e8f5e9, #a5d6a7);
+            padding: 8px 20px;
+            border-radius: 25px;
+            border: 3px solid #4CAF50;
+            box-shadow: 0 8px 20px rgba(76, 175, 80, 0.5);
+        }
+        
+        .score-popup.bad {
+            color: #f44336;
+            background: linear-gradient(145deg, #ffebee, #ef9a9a);
+            padding: 8px 20px;
+            border-radius: 25px;
+            border: 3px solid #f44336;
+            box-shadow: 0 8px 20px rgba(244, 67, 54, 0.5);
+        }
+        
+        @keyframes scorePopup {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(0.5);
+            }
+            50% {
+                opacity: 1;
+                transform: translateY(-60px) scale(1.3);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-120px) scale(1);
+            }
+        }
+        
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9998;
+            animation: particleExplode 0.8s ease-out forwards;
+        }
+        
+        @keyframes particleExplode {
+            0% {
+                opacity: 1;
+                transform: translate(0, 0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(var(--tx), var(--ty)) scale(0);
+            }
+        }
+        
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.95) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 24px;
+            z-index: 10000;
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .game-over h2 {
+            margin-bottom: 30px;
+            font-size: 56px;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.9);
+            animation: glowPulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes glowPulse {
+            0%, 100% { 
+                text-shadow: 0 0 30px rgba(255, 215, 0, 0.9);
+                transform: scale(1);
+            }
+            50% { 
+                text-shadow: 0 0 60px rgba(255, 215, 0, 1), 0 0 90px rgba(255, 215, 0, 0.8);
+                transform: scale(1.1);
+            }
+        }
+        
+        .final-score {
+            margin-bottom: 50px;
+            font-size: 64px;
+            color: #FFD700;
+            text-shadow: 0 0 40px rgba(255, 215, 0, 0.9);
+            font-weight: bold;
+            animation: scoreBounce 1s ease-in-out infinite;
+        }
+        
+        @keyframes scoreBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        .btn {
+            padding: 20px 50px;
+            font-size: 24px;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        .start-btn {
+            background: linear-gradient(145deg, #4CAF50, #2e7d32);
+            color: white;
+            box-shadow: 0 10px 30px rgba(76, 175, 80, 0.5);
+        }
+        
+        .start-btn:hover {
+            transform: translateY(-8px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(76, 175, 80, 0.7);
+        }
+        
+        .start-btn:active {
+            transform: translateY(-4px) scale(1.02);
+        }
+        
+        .restart-btn {
+            background: linear-gradient(145deg, #ff9800, #f57c00);
+            color: white;
+            box-shadow: 0 10px 30px rgba(255, 152, 0, 0.5);
+        }
+        
+        .restart-btn:hover {
+            transform: translateY(-8px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(255, 152, 0, 0.7);
+        }
+        
+        .start-screen {
+            text-align: center;
+            margin: 50px 0;
+        }
+        
+        .instructions {
+            margin-top: 30px;
+            padding: 30px;
+            background: linear-gradient(145deg, #f5f5f5, #e0e0e0);
+            border-radius: 20px;
+            font-size: 16px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            border-left: 6px solid #667eea;
+        }
+        
+        .instructions h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 22px;
+        }
+        
+        .instructions ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .instructions li {
+            margin: 15px 0;
+            padding-left: 40px;
+            position: relative;
+            line-height: 1.8;
+            font-size: 17px;
+        }
+        
+        .instructions li::before {
+            content: '🎯';
+            position: absolute;
+            left: 0;
+            font-size: 24px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        
+        .instructions .jump-type {
+            color: #2e7d32;
+            font-weight: bold;
+            background: linear-gradient(145deg, #e8f5e9, #c8e6c9);
+            padding: 5px 15px;
+            border-radius: 10px;
+            border: 2px solid #4CAF50;
+        }
+        
+        .instructions .sing-type {
+            color: #c62828;
+            font-weight: bold;
+            background: linear-gradient(145deg, #ffebee, #ffcdd2);
+            padding: 5px 15px;
+            border-radius: 10px;
+            border: 2px solid #f44336;
+        }
+        
+        .combo-display {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 72px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.9);
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0;
+            animation: comboShow 1s ease-out forwards;
+        }
+        
+        @keyframes comboShow {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+            }
+            50% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.5);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(2);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🐔 打鸡游戏</h1>
+        
+        <div class="game-stats">
+            <div class="score">分数：<span id="score">0</span></div>
+            <div class="time">时间：<span id="time">30</span>秒</div>
+        </div>
+        
+        <div class="start-screen" id="start-screen">
+            <button class="btn start-btn" id="start-btn">开始游戏</button>
+            <div class="instructions">
+                <h3>游戏说明</h3>
+                <ul>
+                    <li><span class="jump-type">跳跃的鸡</span>（普通颜色，跳很高）：点击得 +1 分</li>
+                    <li><span class="sing-type">唱歌的鸡</span>（粉色，拿麦克风摇摆）：点击扣 -2 分</li>
+                    <li>篮球会自动飞向被点击的鸡，击中有爆炸特效</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="game-board" id="game-board">
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+            <div class="hole"><div class="mole"><div class="comb"></div><div class="wattle"></div><div class="microphone"></div><div class="music-note">♪</div><div class="music-note">♫</div></div></div>
+        </div>
+    </div>
+    
+    <div class="basketball" id="basketball"></div>
+    
+    <div class="game-over" id="game-over">
+        <h2>游戏结束!</h2>
+        <div class="final-score">最终分数：<span id="final-score">0</span></div>
+        <button class="btn restart-btn" id="restart-btn">再玩一次</button>
+    </div>
+    
+    <script>
+        const holes = document.querySelectorAll('.hole');
+        const moles = document.querySelectorAll('.mole');
+        const scoreBoard = document.getElementById('score');
+        const timeBoard = document.getElementById('time');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over');
+        const finalScoreBoard = document.getElementById('final-score');
+        const basketball = document.getElementById('basketball');
+        
+        let score = 0;
+        let time = 30;
+        let timeInterval;
+        let lastHole;
+        let isGameActive = false;
+        let combo = 0;
+        let activeMoles = 0;
+        
+        function randomTime(min, max) {
+            return Math.round(Math.random() * (max - min) + min);
+        }
+        
+        function randomHole(holes) {
+            const idx = Math.floor(Math.random() * holes.length);
+            const hole = holes[idx];
+            if (hole === lastHole) {
+                return randomHole(holes);
+            }
+            lastHole = hole;
+            return hole;
+        }
+        
+        function randomType() {
+            return Math.random() > 0.5 ? 'jump' : 'sing';
+        }
+        
+        function peep() {
+            if (!isGameActive) return;
+            
+            if (activeMoles >= 3) {
+                setTimeout(peep, randomTime(800, 1200));
+                return;
+            }
+            
+            const time = randomTime(800, 1500);
+            const hole = randomHole(holes);
+            const mole = hole.querySelector('.mole');
+            
+            if (mole.classList.contains('active')) {
+                setTimeout(peep, randomTime(500, 800));
+                return;
+            }
+            
+            mole.classList.remove('jump', 'sing');
+            const type = randomType();
+            mole.classList.add(type);
+            mole.classList.add('active');
+            activeMoles++;
+            
+            setTimeout(() => {
+                if (mole.classList.contains('active')) {
+                    mole.classList.remove('active');
+                    activeMoles--;
+                }
+                if (isGameActive) {
+                    peep();
+                }
+            }, time);
+        }
+        
+        function createScorePopup(x, y, points, isGood) {
+            const popup = document.createElement('div');
+            popup.className = `score-popup ${isGood ? 'good' : 'bad'}`;
+            popup.textContent = points > 0 ? `+${points}` : points;
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y}px`;
+            document.body.appendChild(popup);
+            
+            setTimeout(() => {
+                popup.remove();
+            }, 1200);
+        }
+        
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 12; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = `${x}px`;
+                particle.style.top = `${y}px`;
+                particle.style.width = '10px';
+                particle.style.height = '10px';
+                particle.style.background = color;
+                particle.style.borderRadius = '50%';
+                
+                const angle = (i / 12) * Math.PI * 2;
+                const distance = 80 + Math.random() * 60;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance;
+                
+                particle.style.setProperty('--tx', `${tx}px`);
+                particle.style.setProperty('--ty', `${ty}px`);
+                
+                document.body.appendChild(particle);
+                
+                setTimeout(() => {
+                    particle.remove();
+                }, 800);
+            }
+        }
+        
+        function showCombo(count) {
+            if (count >= 3) {
+                const comboDisplay = document.createElement('div');
+                comboDisplay.className = 'combo-display';
+                comboDisplay.textContent = `${count} 连击!`;
+                document.body.appendChild(comboDisplay);
+                
+                setTimeout(() => {
+                    comboDisplay.remove();
+                }, 1000);
+            }
+        }
+        
+        function animateBasketball(targetElement, callback) {
+            const rect = targetElement.getBoundingClientRect();
+            const startX = window.innerWidth / 2;
+            const startY = 0;
+            const targetX = rect.left + rect.width / 2;
+            const targetY = rect.top + rect.height / 2;
+            
+            basketball.style.display = 'block';
+            basketball.style.left = `${startX - 30}px`;
+            basketball.style.top = `${startY - 30}px`;
+            
+            const duration = 400;
+            const startTime = Date.now();
+            
+            function animate() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                const easeProgress = 1 - Math.pow(1 - progress, 3);
+                
+                const currentX = startX + (targetX - startX) * easeProgress - 30;
+                const currentY = startY + (targetY - startY) * easeProgress - 30;
+                
+                const rotation = progress * 720;
+                
+                basketball.style.left = `${currentX}px`;
+                basketball.style.top = `${currentY}px`;
+                basketball.style.transform = `rotate(${rotation}deg)`;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    basketball.style.display = 'none';
+                    if (callback) callback();
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        function startGame() {
+            score = 0;
+            time = 30;
+            combo = 0;
+            activeMoles = 0;
+            isGameActive = true;
+            
+            scoreBoard.textContent = score;
+            timeBoard.textContent = time;
+            
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            peep();
+            setTimeout(peep, 300);
+            setTimeout(peep, 600);
+            
+            timeInterval = setInterval(() => {
+                time--;
+                timeBoard.textContent = time;
+                
+                if (time <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+        
+        function endGame() {
+            isGameActive = false;
+            clearInterval(timeInterval);
+            
+            moles.forEach(mole => {
+                mole.classList.remove('active', 'jump', 'sing', 'hit');
+            });
+            
+            finalScoreBoard.textContent = score;
+            gameOverScreen.style.display = 'flex';
+        }
+        
+        function whack(e) {
+            if (!isGameActive) return;
+            if (!e.isTrusted || !this.classList.contains('active')) return;
+            
+            const isJump = this.classList.contains('jump');
+            const isSing = this.classList.contains('sing');
+            
+            const rect = this.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            this.classList.remove('active');
+            activeMoles--;
+            
+            animateBasketball(this, () => {
+                this.classList.add('hit');
+                createParticles(centerX, centerY, isJump ? '#4CAF50' : '#f44336');
+                
+                setTimeout(() => {
+                    this.classList.remove('hit', 'jump', 'sing');
+                }, 600);
+            });
+            
+            if (isJump) {
+                score += 1;
+                combo++;
+                createScorePopup(rect.left, rect.top, 1, true);
+                showCombo(combo);
+            } else if (isSing) {
+                score -= 2;
+                combo = 0;
+                createScorePopup(rect.left, rect.top, -2, false);
+            }
+            
+            scoreBoard.textContent = score;
+        }
+        
+        moles.forEach(mole => {
+            mole.addEventListener('click', whack);
+        });
+        
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
